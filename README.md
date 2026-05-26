@@ -1,51 +1,61 @@
-# Python Automation Tutorial Portfolio
+# Python Automation Toolkit
 
-Learn automation by building a small, useful Python toolkit that you can show on GitHub.
+[![Tests](https://github.com/GeoCeff/Python-Automation-Toolkit/actions/workflows/tests.yml/badge.svg)](https://github.com/GeoCeff/Python-Automation-Toolkit/actions/workflows/tests.yml)
 
-This project is designed for two goals:
+A beginner-friendly Python automation portfolio project with file organization, CSV reporting, folder backups, tests, and step-by-step learning notes.
 
-1. Practice practical automation skills step by step.
-2. Create a clean portfolio repository with runnable examples, tests, and documentation.
+## Repository Description
 
-## What You Will Build
+Practical Python automation examples for organizing files, generating sales reports, and creating folder backups from the command line.
 
-The toolkit includes three beginner-friendly automations:
+## What This Automation Does
 
-- File organizer: sorts messy files into folders by file type.
-- CSV reporter: reads sales data and generates a Markdown summary report.
-- Folder backup: creates a timestamped `.zip` backup of a directory.
+This toolkit includes three practical automations:
 
-All examples use Python's standard library, so you can focus on automation logic before adding external packages.
+- File organizer: scans a folder and sorts files into `Documents`, `Images`, `Data`, `Archives`, or `Other`.
+- CSV report generator: reads sales data and creates a Markdown summary report.
+- Folder backup tool: creates timestamped `.zip` backups of a folder.
+
+The repository also includes automated tests and a GitHub Actions workflow so the project can validate itself when pushed to GitHub.
+
+## Tech Stack
+
+- Python 3.10+
+- Standard library only
+- `argparse` for the command-line interface
+- `unittest` for testing
+- GitHub Actions for continuous integration
 
 ## Project Structure
 
 ```text
 .
-├── data/
-│   └── sample_sales.csv
-├── lessons/
-│   ├── 01_automate_files.md
-│   ├── 02_automate_data_reports.md
-│   └── 03_prepare_for_github.md
-├── sample_files/
-│   ├── archive.zip
-│   ├── invoice.pdf
-│   ├── notes.txt
-│   └── photo.jpg
-├── src/
-│   └── autotutor/
-│       ├── __init__.py
-│       ├── __main__.py
-│       ├── backup.py
-│       ├── cli.py
-│       ├── csv_reporter.py
-│       └── file_organizer.py
-├── tests/
-│   ├── test_csv_reporter.py
-│   └── test_file_organizer.py
-├── PORTFOLIO.md
-├── pyproject.toml
-└── README.md
+|-- data/
+|   `-- sample_sales.csv
+|-- lessons/
+|   |-- 01_automate_files.md
+|   |-- 02_automate_data_reports.md
+|   `-- 03_prepare_for_github.md
+|-- sample_files/
+|   |-- archive.zip
+|   |-- invoice.pdf
+|   |-- notes.txt
+|   `-- photo.jpg
+|-- src/
+|   `-- autotutor/
+|       |-- __init__.py
+|       |-- __main__.py
+|       |-- backup.py
+|       |-- cli.py
+|       |-- csv_reporter.py
+|       `-- file_organizer.py
+|-- tests/
+|   |-- test_csv_reporter.py
+|   `-- test_file_organizer.py
+|-- LICENSE
+|-- PORTFOLIO.md
+|-- pyproject.toml
+`-- README.md
 ```
 
 ## Quick Start
@@ -92,14 +102,31 @@ Start with the lessons in order:
 
 Each lesson explains the goal, the code idea, the command to run, and a small challenge to extend the project.
 
+## Example Output
+
+The file organizer dry run shows the moves before changing anything:
+
+```text
+Would move: sample_files\archive.zip -> sample_files\Archives\archive.zip
+Would move: sample_files\invoice.pdf -> sample_files\Documents\invoice.pdf
+Would move: sample_files\notes.txt -> sample_files\Documents\notes.txt
+Would move: sample_files\photo.jpg -> sample_files\Images\photo.jpg
+```
+
+The CSV reporter creates a Markdown report with total revenue, units sold, revenue by region, and product quantities.
+
 ## Portfolio Angle
 
-This repo shows that you can:
+This repo shows that I can:
 
-- Break a real-world task into reusable Python functions.
+- Break real-world tasks into reusable Python functions.
 - Build a command-line interface.
 - Write tests for automation logic.
 - Document how to run and extend a project.
 - Prepare a repository for GitHub.
 
 Use [PORTFOLIO.md](PORTFOLIO.md) as a short case study when sharing this project.
+
+## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE).

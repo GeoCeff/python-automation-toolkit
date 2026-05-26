@@ -2,7 +2,7 @@
 
 ## Project
 
-Python Automation Tutorial Portfolio
+Python Automation Toolkit
 
 ## Problem
 
@@ -23,6 +23,7 @@ I built a Python toolkit with three automations:
 - Reusable functions separated from CLI code.
 - Unit tests for the core automation behavior.
 - Clear tutorial documentation for each feature.
+- GitHub Actions workflow for automated test checks.
 
 ## What I Learned
 
@@ -48,4 +49,3 @@ python -m unittest discover -s tests
 - Add spreadsheet export with `.xlsx`.
 - Add email notification for completed reports.
 - Add screenshots or GIFs to the README.
-
