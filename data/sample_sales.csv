@@ -1,0 +1,12 @@
+date,region,product,quantity,unit_price
+2026-01-04,North,Laptop Stand,3,35.00
+2026-01-08,South,USB-C Hub,5,42.50
+2026-01-11,West,Keyboard,2,89.99
+2026-01-15,North,USB-C Hub,4,42.50
+2026-01-19,East,Webcam,6,54.00
+2026-01-24,South,Laptop Stand,2,35.00
+2026-02-02,West,Webcam,3,54.00
+2026-02-06,East,Keyboard,1,89.99
+2026-02-10,North,USB-C Hub,7,42.50
+2026-02-14,South,Keyboard,2,89.99
+
