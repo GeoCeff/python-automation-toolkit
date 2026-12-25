@@ -6,6 +6,7 @@ from pathlib import Path
 from .backup import create_backup
 from .csv_reporter import write_sales_report
 from .file_organizer import organize_files
+from .html_report import render_organize_html_report
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -24,6 +25,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--apply",
         action="store_true",
         help="Move files. Without this flag, the command only previews changes.",
+    )
+    organize_parser.add_argument(
+        "--format",
+        choices=("text", "html"),
+        default="text",
+        help="Dry-run output format. 'html' prints a read-only HTML report to stdout.",
     )
 
     report_parser = subparsers.add_parser(
@@ -48,6 +55,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "organize":
+        if args.format == "html" and args.apply:
+            parser.error("--format html cannot be used with --apply.")
+
+        if args.format == "html":
+            plans = organize_files(args.folder, apply_changes=False)
+            print(render_organize_html_report(plans), end="")
+            return 0
+
         plans = organize_files(args.folder, apply_changes=args.apply)
         if not plans:
             print("No files to organize.")
