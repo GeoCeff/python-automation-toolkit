@@ -216,9 +216,15 @@ body {
 
 .toolbar {
   display: grid;
-  grid-template-columns: minmax(14rem, 1.8fr) minmax(12rem, 1fr) auto;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: 0.85rem;
   align-items: end;
+}
+
+.sort-help {
+  margin: 0.6rem 0 0;
+  font-size: 0.84rem;
+  color: var(--text-muted);
 }
 
 .field {
@@ -504,9 +510,48 @@ _SCRIPT_BODY = """(function () {
     document.querySelectorAll("tr[data-move-row]")
   );
   var totalRows = rows.length;
+  var sortSelect = document.getElementById("sort-order");
+  var sortFieldEl = document.getElementById("sort-field");
+  var sortHelpEl = document.getElementById("sort-help");
 
   if (totalRows === 0) {
     return;
+  }
+
+  function compareText(attribute) {
+    return function (a, b) {
+      var left = (a.getAttribute(attribute) || "").toLowerCase();
+      var right = (b.getAttribute(attribute) || "").toLowerCase();
+      if (left === right) {
+        return 0;
+      }
+      return left < right ? -1 : 1;
+    };
+  }
+
+  var comparators = {
+    renamed: function (a, b) {
+      var left = a.getAttribute("data-renamed") === "true" ? 0 : 1;
+      var right = b.getAttribute("data-renamed") === "true" ? 0 : 1;
+      return left - right;
+    },
+    filename: compareText("data-source"),
+    category: compareText("data-category")
+  };
+
+  function applySort() {
+    var compare = sortSelect ? comparators[sortSelect.value] : null;
+    var body = rows[0].parentNode;
+    rows
+      .map(function (row, index) {
+        return { row: row, index: index };
+      })
+      .sort(function (a, b) {
+        return (compare ? compare(a.row, b.row) : 0) || a.index - b.index;
+      })
+      .forEach(function (item) {
+        body.appendChild(item.row);
+      });
   }
 
   function syncChips(selectedCategory) {
@@ -597,6 +642,16 @@ _SCRIPT_BODY = """(function () {
       applyFilters();
     });
   });
+  if (sortSelect) {
+    sortSelect.addEventListener("change", applySort);
+    if (sortFieldEl) {
+      sortFieldEl.hidden = false;
+    }
+    if (sortHelpEl) {
+      sortHelpEl.hidden = false;
+    }
+    applySort();
+  }
 
   applyFilters();
 })();"""
@@ -815,8 +870,18 @@ def render_organize_html_report(plans: Sequence[MovePlan]) -> str:
               {options_html}
               </select>
             </div>
+            <div id="sort-field" class="field" hidden>
+              <label for="sort-order">Sort preview</label>
+              <select id="sort-order" aria-describedby="sort-help">
+                <option value="">Plan order (default)</option>
+                <option value="renamed">Conflict-renamed first</option>
+                <option value="filename">Source filename (A to Z)</option>
+                <option value="category">Category (A to Z)</option>
+              </select>
+            </div>
             <button id="reset-filters" type="button" class="btn-reset" disabled>Clear filters</button>
           </div>
+          <p id="sort-help" class="sort-help" hidden>Sorting only changes the display order of this preview. It never moves files or changes the plan.</p>
           <p id="results-status" class="results-status" role="status" aria-live="polite">{status_text}</p>
         </section>
 

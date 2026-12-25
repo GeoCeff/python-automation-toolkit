@@ -94,6 +94,8 @@ Generate a standalone, read-only HTML dry-run report on stdout (cannot be combin
 autotutor organize sample_files --format html > organizer_preview.html
 ```
 
+The report's **Sort preview** control orders rows by plan order (default), conflict-renamed first, source filename (A to Z), or category (A to Z). Filename and category sorting ignore letter case, and tied rows keep their plan order. Search and category filters stay applied, and **Clear filters** leaves the chosen sort in place. Sorting only changes what the page displays: it never moves files or changes the plan. Without JavaScript, the sort control is hidden and rows appear in plan order.
+
 Create a backup:
 
 ```powershell
