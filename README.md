@@ -12,9 +12,9 @@ Practical Python automation examples for organizing files, generating sales repo
 
 This toolkit includes three practical automations:
 
-- File organizer: scans a folder and sorts files into `Documents`, `Images`, `Data`, `Archives`, or `Other`.
+- File organizer: scans a folder and sorts files into `Documents`, `Images`, `Data`, `Archives`, or `Other`. Dry runs by default; validates custom category names, refuses symlink/reparse category folders and destinations outside the source root, and refuses to overwrite existing destination files.
 - CSV report generator: reads sales data and creates a Markdown summary report.
-- Folder backup tool: creates timestamped `.zip` backups of a folder.
+- Folder backup tool: creates timestamped `.zip` backups of a folder from a synced temporary file without overwriting existing archives (`_1`, `_2`, ... suffixes on collisions). Uses hard links (`os.link`) by default; if hard links are unavailable, Windows falls back to atomic same-directory `os.rename` (no overwrite or incomplete placeholder), while POSIX fails explicitly without publishing.
 
 The repository also includes automated tests and a GitHub Actions workflow so the project can validate itself when pushed to GitHub.
 
