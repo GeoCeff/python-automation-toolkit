@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import errno
+import os
+import stat
 from dataclasses import dataclass
 from pathlib import Path
-from shutil import move
 
 
 DEFAULT_CATEGORY_MAP = {
@@ -26,10 +28,103 @@ class MovePlan:
     destination: Path
 
 
+def _is_windows() -> bool:
+    return os.name == "nt"
+
+
+def _is_reparse_link(path: Path) -> bool:
+    if path.is_symlink():
+        return True
+    is_junction = getattr(path, "is_junction", None)
+    if is_junction is not None and is_junction():
+        return True
+    reparse_flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+    if reparse_flag:
+        try:
+            attrs = getattr(path.lstat(), "st_file_attributes", 0)
+        except OSError:
+            return False
+        return bool(attrs & reparse_flag)
+    return False
+
+
+def _validate_category(category: str) -> str:
+    if not isinstance(category, str) or not category.strip():
+        raise ValueError(f"Invalid category folder name: {category!r}")
+    if "\x00" in category or "/" in category or "\\" in category:
+        raise ValueError(f"Invalid category folder name: {category!r}")
+    if category in {".", ".."}:
+        raise ValueError(f"Invalid category folder name: {category!r}")
+    path = Path(category)
+    if (
+        path.is_absolute()
+        or path.drive
+        or path.root
+        or len(path.parts) != 1
+        or path.name != category
+    ):
+        raise ValueError(f"Invalid category folder name: {category!r}")
+    return category
+
+
+def _validate_destination_parent(
+    source_root: Path,
+    category_dir: Path,
+    *,
+    strict: bool = False,
+) -> Path:
+    if _is_reparse_link(category_dir):
+        raise ValueError(
+            f"Category directory cannot be a symlink or reparse point: {category_dir}"
+        )
+    if category_dir.exists() and not category_dir.is_dir():
+        raise NotADirectoryError(f"Expected a folder: {category_dir}")
+    resolved_parent = category_dir.resolve(strict=strict)
+    if not resolved_parent.is_relative_to(source_root) or resolved_parent == source_root:
+        raise ValueError(
+            f"Destination directory must be inside source directory: {category_dir}"
+        )
+    return resolved_parent
+
+
+def _move_without_overwrite(source: Path, destination: Path) -> None:
+    unsupported_errnos = {
+        errno.EPERM,
+        errno.ENOTSUP,
+        errno.EOPNOTSUPP,
+        errno.ENOSYS,
+        errno.EINVAL,
+        errno.EXDEV,
+    }
+    try:
+        os.link(source, destination)
+    except FileExistsError:
+        raise
+    except (NotImplementedError, OSError) as exc:
+        if not isinstance(exc, NotImplementedError) and exc.errno not in unsupported_errnos:
+            raise
+        if _is_windows():
+            os.rename(source, destination)
+            return
+        raise RuntimeError(
+            "Cannot safely move file without overwriting an existing destination "
+            "because hard links are unsupported on this filesystem."
+        ) from exc
+    else:
+        try:
+            os.unlink(source)
+        except BaseException:
+            try:
+                os.unlink(destination)
+            except OSError:
+                pass
+            raise
+
+
 def category_for_file(path: Path, category_map: dict[str, str] | None = None) -> str:
     """Return the folder category for a file path."""
     rules = DEFAULT_CATEGORY_MAP if category_map is None else category_map
-    return rules.get(path.suffix.lower(), "Other")
+    return _validate_category(rules.get(path.suffix.lower(), "Other"))
 
 
 def unique_destination(destination: Path, reserved: set[Path] | None = None) -> Path:
@@ -57,6 +152,7 @@ def plan_file_moves(
     if not folder.is_dir():
         raise NotADirectoryError(f"Expected a folder: {folder}")
 
+    source_root = folder.resolve(strict=True)
     plans: list[MovePlan] = []
     reserved_destinations: set[Path] = set()
     for item in sorted(folder.iterdir()):
@@ -64,7 +160,9 @@ def plan_file_moves(
             continue
 
         category = category_for_file(item, category_map)
-        destination = unique_destination(folder / category / item.name, reserved_destinations)
+        category_dir = folder / category
+        _validate_destination_parent(source_root, category_dir)
+        destination = unique_destination(category_dir / item.name, reserved_destinations)
         if item.resolve() == destination.resolve():
             continue
         reserved_destinations.add(destination)
@@ -82,8 +180,15 @@ def organize_files(
     plans = plan_file_moves(source_dir, category_map)
 
     if apply_changes:
+        source_root = Path(source_dir).resolve(strict=True)
         for plan in plans:
-            plan.destination.parent.mkdir(parents=True, exist_ok=True)
-            move(str(plan.source), str(plan.destination))
+            _validate_destination_parent(source_root, plan.destination.parent)
+
+        for plan in plans:
+            category_dir = plan.destination.parent
+            _validate_destination_parent(source_root, category_dir)
+            category_dir.mkdir(parents=False, exist_ok=True)
+            _validate_destination_parent(source_root, category_dir, strict=True)
+            _move_without_overwrite(plan.source, plan.destination)
 
     return plans

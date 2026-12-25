@@ -12,9 +12,9 @@ Practical Python automation examples for organizing files, generating sales repo
 
 This toolkit includes three practical automations:
 
-- File organizer: scans a folder and sorts files into `Documents`, `Images`, `Data`, `Archives`, or `Other`.
+- File organizer: scans a folder and sorts files into `Documents`, `Images`, `Data`, `Archives`, or `Other`. Dry runs by default; supports a read-only standalone HTML preview via `--format html` (stdout only, rejected with `--apply`). Validates custom category names, refuses symlink/reparse category folders and destinations outside the source root, and refuses to overwrite existing destination files.
 - CSV report generator: reads sales data and creates a Markdown summary report.
-- Folder backup tool: creates timestamped `.zip` backups of a folder.
+- Folder backup tool: creates timestamped `.zip` backups of a folder from a synced temporary file without overwriting existing archives (`_1`, `_2`, ... suffixes on collisions). Uses hard links (`os.link`) by default; if hard links are unavailable, Windows falls back to atomic same-directory `os.rename` (no overwrite or incomplete placeholder), while POSIX fails explicitly without publishing.
 
 The repository also includes automated tests and a GitHub Actions workflow so the project can validate itself when pushed to GitHub.
 
@@ -48,10 +48,12 @@ The repository also includes automated tests and a GitHub Actions workflow so th
 |       |-- backup.py
 |       |-- cli.py
 |       |-- csv_reporter.py
-|       `-- file_organizer.py
+|       |-- file_organizer.py
+|       `-- html_report.py
 |-- tests/
 |   |-- test_csv_reporter.py
-|   `-- test_file_organizer.py
+|   |-- test_file_organizer.py
+|   `-- test_html_report.py
 |-- LICENSE
 |-- PORTFOLIO.md
 |-- pyproject.toml
@@ -84,6 +86,12 @@ Preview file organization without moving anything:
 
 ```powershell
 autotutor organize sample_files
+```
+
+Generate a standalone, read-only HTML dry-run report on stdout (cannot be combined with `--apply`):
+
+```powershell
+autotutor organize sample_files --format html > organizer_preview.html
 ```
 
 Create a backup:
