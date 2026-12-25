@@ -1,4 +1,6 @@
+import base64
 from contextlib import redirect_stderr, redirect_stdout
+from hashlib import sha256
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -88,6 +90,56 @@ class HtmlReportTests(TestCase):
         self.assertNotIn("https://", html)
         self.assertNotIn("fetch(", html)
         self.assertNotIn("XMLHttpRequest", html)
+
+    def test_render_html_report_sort_control_is_labelled_and_hidden_without_js(self) -> None:
+        html = render_organize_html_report(
+            [
+                MovePlan(
+                    source=Path("/synthetic/source/notes.txt"),
+                    destination=Path("/synthetic/source/Documents/notes.txt"),
+                )
+            ]
+        )
+
+        self.assertIn('<div id="sort-field" class="field" hidden>', html)
+        self.assertIn('<label for="sort-order">Sort preview</label>', html)
+        self.assertIn('<select id="sort-order" aria-describedby="sort-help">', html)
+        self.assertIn('<p id="sort-help" class="sort-help" hidden>', html)
+        self.assertIn("It never moves files or changes the plan.", html)
+        options = [
+            '<option value="">Plan order (default)</option>',
+            '<option value="renamed">Conflict-renamed first</option>',
+            '<option value="filename">Source filename (A to Z)</option>',
+            '<option value="category">Category (A to Z)</option>',
+        ]
+        positions = [html.index(option) for option in options]
+        self.assertEqual(positions, sorted(positions))
+
+    def test_render_html_report_keeps_plan_order_and_csp_matches_script(self) -> None:
+        plans = [
+            MovePlan(
+                source=Path("/synthetic/source/zebra.txt"),
+                destination=Path("/synthetic/source/Documents/zebra.txt"),
+            ),
+            MovePlan(
+                source=Path("/synthetic/source/apple.jpg"),
+                destination=Path("/synthetic/source/Images/apple_1.jpg"),
+            ),
+        ]
+        original_plans = list(plans)
+
+        html = render_organize_html_report(plans)
+
+        self.assertEqual(plans, original_plans)
+        self.assertLess(
+            html.index('data-source="zebra.txt"'),
+            html.index('data-source="apple.jpg"'),
+        )
+        script = html.split("<script>", 1)[1].split("</script>", 1)[0]
+        digest = base64.b64encode(sha256(script.encode("utf-8")).digest()).decode("ascii")
+        self.assertIn(f"script-src 'sha256-{digest}'", html)
+        for forbidden in ("localStorage", "sessionStorage", "fetch(", "XMLHttpRequest"):
+            self.assertNotIn(forbidden, script)
 
     def test_render_html_report_handles_empty_plan(self) -> None:
         html = render_organize_html_report([])
