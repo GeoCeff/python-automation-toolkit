@@ -87,6 +87,20 @@ def _validate_destination_parent(
     return resolved_parent
 
 
+def _is_same_path(source: Path, destination: Path) -> bool:
+    """Return whether an existing source file and a destination resolve alike."""
+    resolved_source = source.resolve()
+    try:
+        destination.lstat()
+    except FileNotFoundError:
+        # With no entry at the destination, it cannot name the existing source,
+        # so the costly non-strict resolve of a missing path is unnecessary.
+        return False
+    except OSError:
+        pass  # Inconclusive: let resolve() decide or raise.
+    return resolved_source == destination.resolve()
+
+
 def _move_without_overwrite(source: Path, destination: Path) -> None:
     unsupported_errnos = {
         errno.EPERM,
@@ -163,7 +177,7 @@ def plan_file_moves(
         category_dir = folder / category
         _validate_destination_parent(source_root, category_dir)
         destination = unique_destination(category_dir / item.name, reserved_destinations)
-        if item.resolve() == destination.resolve():
+        if _is_same_path(item, destination):
             continue
         reserved_destinations.add(destination)
         plans.append(MovePlan(source=item, destination=destination))

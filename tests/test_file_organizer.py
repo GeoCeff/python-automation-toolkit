@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase, mock
 
 from autotutor.file_organizer import (
+    _is_same_path,
     _move_without_overwrite,
     _validate_destination_parent,
     category_for_file,
@@ -176,6 +177,65 @@ class FileOrganizerTests(TestCase):
                 _validate_destination_parent(source_root, outside)
             with self.assertRaises(ValueError):
                 _validate_destination_parent(source_root, source_root)
+
+    def test_same_path_check_resolves_only_source_when_destination_is_missing(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            folder = Path(temp_dir)
+            source = folder / "notes.txt"
+            source.write_text("hello", encoding="utf-8")
+
+            with mock.patch.object(
+                Path, "resolve", autospec=True, side_effect=Path.resolve
+            ) as resolve:
+                self.assertFalse(_is_same_path(source, folder / "Documents" / "notes.txt"))
+
+            self.assertEqual([c.args[0] for c in resolve.call_args_list], [source])
+
+    def test_same_path_check_compares_when_destination_is_present_or_unknown(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            folder = Path(temp_dir)
+            source = folder / "notes.txt"
+            other = folder / "other.txt"
+            source.write_text("hello", encoding="utf-8")
+            other.write_text("other", encoding="utf-8")
+
+            self.assertTrue(_is_same_path(source, source))
+            self.assertFalse(_is_same_path(source, other))
+            with mock.patch.object(Path, "lstat", side_effect=PermissionError):
+                self.assertTrue(_is_same_path(source, source))
+                self.assertFalse(_is_same_path(source, other))
+
+    def test_same_path_check_propagates_resolve_failures(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            folder = Path(temp_dir)
+            source = folder / "notes.txt"
+            source.write_text("hello", encoding="utf-8")
+
+            with mock.patch.object(Path, "resolve", side_effect=PermissionError):
+                with self.assertRaises(PermissionError):
+                    _is_same_path(source, folder / "missing.txt")
+
+    def test_dangling_destination_link_is_planned_but_never_overwritten(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            folder = Path(temp_dir)
+            notes = folder / "notes.txt"
+            notes.write_text("new", encoding="utf-8")
+            destination = folder / "Documents" / "notes.txt"
+            destination.parent.mkdir()
+            try:
+                destination.symlink_to(folder / "missing-target")
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f"Symlinks unavailable in this environment: {exc}")
+
+            plans = plan_file_moves(folder)
+
+            self.assertEqual(
+                [(p.source, p.destination) for p in plans], [(notes, destination)]
+            )
+            with self.assertRaises(FileExistsError):
+                organize_files(folder, apply_changes=True)
+            self.assertTrue(destination.is_symlink())
+            self.assertEqual(notes.read_text(encoding="utf-8"), "new")
 
     def test_post_plan_destination_collision_does_not_overwrite(self) -> None:
         with TemporaryDirectory() as temp_dir:
